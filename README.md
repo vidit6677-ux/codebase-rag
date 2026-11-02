@@ -49,13 +49,14 @@ orchestrates the three calls and serves the frontend.
 
 ## Setup (step by step)
 
-### 1. Open this folder in VS Code
-```
-File > Open Folder... > select codebase-rag-kit
+### 1. Clone this repo
+```bash
+git clone https://github.com/vidit6677-ux/codebase-rag.git
+cd codebase-rag
 ```
 
 ### 2. Create a Python virtual environment
-Open a terminal in VS Code (`` Ctrl+` ``) and run:
+From the repo root:
 ```bash
 python3 -m venv venv
 source venv/bin/activate        # macOS/Linux
@@ -106,7 +107,7 @@ Go to **http://localhost:8000** in your browser. Type a question or click an exa
 
 ## Project structure
 ```
-codebase-rag-kit/
+codebase-rag/
 ├── requirements.txt
 ├── .env.example
 ├── data/                    # you clone the target repo here (gitignored)
@@ -115,8 +116,12 @@ codebase-rag-kit/
 │   ├── build_index.py       # embed + build FAISS index (run once)
 │   ├── main.py              # FastAPI app: retrieval + generation
 │   └── index_store/         # generated: FAISS index + chunk metadata
-└── frontend/
-    └── index.html           # single-page UI, no build step
+├── frontend/
+│   └── index.html           # single-page UI, no build step
+├── services/                # same system as 4 microservices (deployed version)
+├── benchmark/               # RAG vs no-RAG evaluation harness
+├── tests/                   # smoke tests, run in CI
+└── docker-compose.yml       # run all 4 services locally
 ```
 
 ## Trying it on a different repo
@@ -127,8 +132,8 @@ codebase-rag-kit/
    ```
 3. Restart the server
 
-## Things worth improving (good next steps for your portfolio writeup)
-- Chunker is regex/brace-based, not a real parser — it'll misparse some edge cases (macros, templates with nested `<>`). Swapping in `tree-sitter` with the C++ grammar would be a strong "v2" improvement to mention.
+## Roadmap
+- Chunker is regex/brace-based, not a real parser — it'll misparse some edge cases (macros, templates with nested `<>`). Planned: swap in `tree-sitter` with the C++ grammar.
 - No re-ranking step — currently pure vector similarity. Adding a cross-encoder re-ranker (also free, via `sentence-transformers`) would improve precision on ambiguous queries.
 - No streaming — the answer appears all at once. Groq supports streaming; wiring that into the frontend would make the demo feel snappier.
 - No persistent chat history / multi-turn — each question is independent right now.
