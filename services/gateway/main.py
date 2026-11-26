@@ -12,7 +12,7 @@ import requests
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import os
 
@@ -30,8 +30,11 @@ app.add_middleware(
 )
 
 
+TOP_K = 5
+
+
 class QueryRequest(BaseModel):
-    question: str
+    question: str = Field(..., max_length=1000)
 
 
 class SourceChunk(BaseModel):
@@ -48,34 +51,33 @@ class QueryResponse(BaseModel):
     sources: list[SourceChunk]
 
 
+def call_service(name: str, url: str, payload: dict, timeout: int) -> dict:
+    """POST to a downstream service and turn any failure into a clean 502/504."""
+    try:
+        resp = requests.post(url, json=payload, timeout=timeout)
+    except requests.Timeout:
+        raise HTTPException(status_code=504, detail=f"{name} service timed out.")
+    except requests.RequestException as e:
+        raise HTTPException(status_code=502, detail=f"{name} service unreachable: {e.__class__.__name__}")
+    if resp.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"{name} service error: {resp.text[:300]}")
+    try:
+        return resp.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail=f"{name} service returned invalid JSON.")
+
+
 @app.post("/query", response_model=QueryResponse)
 def query(req: QueryRequest):
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    # 1. Embed the question
-    embed_resp = requests.post(f"{EMBEDDING_URL}/embed", json={"text": req.question}, timeout=30)
-    if embed_resp.status_code != 200:
-        raise HTTPException(status_code=502, detail=f"Embedding service error: {embed_resp.text}")
-    embedding = embed_resp.json()["embedding"]
-
-    # 2. Retrieve relevant chunks
-    retrieve_resp = requests.post(
-        f"{RETRIEVAL_URL}/retrieve", json={"embedding": embedding, "k": 5}, timeout=30
-    )
-    if retrieve_resp.status_code != 200:
-        raise HTTPException(status_code=502, detail=f"Retrieval service error: {retrieve_resp.text}")
-    sources = retrieve_resp.json()["sources"]
-
-    # 3. Generate the answer
-    generate_resp = requests.post(
-        f"{GENERATION_URL}/generate",
-        json={"question": req.question, "sources": sources},
-        timeout=60,
-    )
-    if generate_resp.status_code != 200:
-        raise HTTPException(status_code=502, detail=f"Generation service error: {generate_resp.text}")
-    answer = generate_resp.json()["answer"]
+    embedding = call_service("Embedding", f"{EMBEDDING_URL}/embed",
+                             {"text": req.question}, timeout=30)["embedding"]
+    sources = call_service("Retrieval", f"{RETRIEVAL_URL}/retrieve",
+                           {"embedding": embedding, "k": TOP_K}, timeout=30)["sources"]
+    answer = call_service("Generation", f"{GENERATION_URL}/generate",
+                          {"question": req.question, "sources": sources}, timeout=60)["answer"]
 
     return QueryResponse(answer=answer, sources=[SourceChunk(**s) for s in sources])
 

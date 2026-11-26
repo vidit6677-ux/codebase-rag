@@ -21,16 +21,60 @@ class Chunk:
     kind: str  # "function", "class", "other"
 
 
+MAX_CLASS_LINES = 150  # bigger classes are split into their methods instead of one huge chunk
+
+
 def strip_comments(source: str) -> str:
-    source = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), source, flags=re.DOTALL)
-    source = re.sub(r"//.*", "", source)
-    return source
+    """Blank out comments and the contents of string/char literals.
+
+    Line structure and column positions are preserved, so brace counting and
+    line numbers stay correct. Braces or '//' inside literals (e.g. "{" or
+    "http://") no longer confuse the chunker.
+    """
+    out = []
+    i, n = 0, len(source)
+    state = None  # None, "line", "block", '"', "'"
+    while i < n:
+        c = source[i]
+        nxt = source[i + 1] if i + 1 < n else ""
+        if state is None:
+            if c == "/" and nxt == "/":
+                state = "line"; out.append("  "); i += 2; continue
+            if c == "/" and nxt == "*":
+                state = "block"; out.append("  "); i += 2; continue
+            if c in ('"', "'"):
+                state = c
+            out.append(c)
+        elif state == "line":
+            if c == "\n":
+                state = None
+                out.append(c)
+            else:
+                out.append(" ")
+        elif state == "block":
+            if c == "*" and nxt == "/":
+                state = None; out.append("  "); i += 2; continue
+            out.append("\n" if c == "\n" else " ")
+        else:  # inside a string or char literal
+            if c == "\\" and nxt:
+                out.append("  " if nxt != "\n" else " \n"); i += 2; continue
+            if c == state:
+                state = None
+                out.append(c)
+            elif c == "\n":  # unterminated literal: recover at end of line
+                state = None
+                out.append(c)
+            else:
+                out.append(" ")
+        i += 1
+    return "".join(out)
 
 
 SIGNATURE_RE = re.compile(
     r"^\s*(template\s*<[^>]*>\s*)?"
     r"(class|struct)\s+\w+"
-    r"|^\s*(template\s*<[^>]*>\s*)?"
+    r"|^(?!\s*(?:if|else|for|while|switch|catch|return|do)\b)"  # skip control flow
+    r"\s*(template\s*<[^>]*>\s*)?"
     r"[\w:<>,\*&~\s]+\([^;{]*\)\s*(const)?\s*(noexcept)?\s*\{?\s*$",
 )
 
@@ -63,6 +107,12 @@ def find_blocks(lines: List[str]) -> List[tuple]:
                     break
                 j += 1
             end_idx = min(j, n - 1)
+            is_class = re.search(r"\b(class|struct)\b", lines[i]) is not None
+            if is_class and end_idx - i + 1 > MAX_CLASS_LINES:
+                # Too big to embed usefully (MiniLM reads ~256 tokens). Step
+                # inside the class so its methods become their own chunks.
+                i = brace_line + 1
+                continue
             blocks.append((i, end_idx))
             i = end_idx + 1
         else:
