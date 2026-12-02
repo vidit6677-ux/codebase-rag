@@ -19,14 +19,16 @@ Everything is free except the LLM call, which uses Groq's free tier (fast, no ca
 - **`services/`** — the same system split into 4 independent microservices (`embedding`, `retrieval`, `generation`, `gateway`), each with its own Dockerfile. This is what's actually deployed live (see [Architecture](#architecture) and [Deployment](#deployment) below).
 
 ## Results
-Benchmarked RAG vs. no-RAG on 10 questions about the codebase (keyword-match accuracy proxy):
+Benchmarked RAG vs. no-RAG on 10 questions about the codebase (keyword-match accuracy proxy), over an index of 4,180 chunks:
 
 | | Accuracy | Avg. latency |
 |---|---|---|
-| No RAG (direct to LLM) | 25% | 0.94s |
-| **With RAG** | **80%** | 1.10s |
+| No RAG (direct to LLM) | 28% | 0.88s |
+| **With RAG** | **75%** | 1.09s |
 
-**+55 percentage points of accuracy for ~150ms of extra latency.** See `benchmark/` for the harness and `benchmark/benchmark_results.json` for raw results.
+**+47 percentage points of accuracy for ~210ms of extra latency.** Scores shift by a few points between runs since the LLM isn't fully deterministic and the question set is small.
+
+To reproduce, put `GROQ_API_KEY` in `.env` and run `python benchmark/run_all.py`. It starts the services, runs the benchmark and shuts them down. Raw results are in `benchmark/benchmark_results.json`.
 
 ## Architecture
 ```

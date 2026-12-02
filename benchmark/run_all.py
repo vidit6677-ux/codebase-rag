@@ -33,7 +33,7 @@ def wait_for_health(name: str, port: int, proc: subprocess.Popen) -> None:
         if proc.poll() is not None:
             raise RuntimeError(f"{name} service exited early (code {proc.returncode}). See logs/{name}.log")
         try:
-            if requests.get(f"http://localhost:{port}/health", timeout=2).status_code == 200:
+            if requests.get(f"http://127.0.0.1:{port}/health", timeout=2).status_code == 200:
                 print(f"  {name} ready on :{port}")
                 return
         except requests.RequestException:
@@ -68,7 +68,7 @@ def main() -> int:
             wait_for_health(name, port, proc)
 
         print("\nAll services up. Running benchmark...\n")
-        return subprocess.call([sys.executable, str(ROOT / "benchmark" / "run_benchmark.py")], cwd=ROOT)
+        return subprocess.call([sys.executable, "run_benchmark.py"], cwd=ROOT / "benchmark")
     except RuntimeError as e:
         print(f"\nERROR: {e}")
         return 1

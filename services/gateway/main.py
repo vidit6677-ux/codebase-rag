@@ -16,9 +16,9 @@ from pydantic import BaseModel, Field
 
 import os
 
-EMBEDDING_URL = os.environ.get("EMBEDDING_URL", "http://localhost:8001")
-RETRIEVAL_URL = os.environ.get("RETRIEVAL_URL", "http://localhost:8002")
-GENERATION_URL = os.environ.get("GENERATION_URL", "http://localhost:8003")
+EMBEDDING_URL = os.environ.get("EMBEDDING_URL", "http://127.0.0.1:8001")
+RETRIEVAL_URL = os.environ.get("RETRIEVAL_URL", "http://127.0.0.1:8002")
+GENERATION_URL = os.environ.get("GENERATION_URL", "http://127.0.0.1:8003")
 
 app = FastAPI(title="Gateway Service")
 

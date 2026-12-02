@@ -22,9 +22,9 @@ load_dotenv()
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 GROQ_MODEL = "openai/gpt-oss-20b"
 
-EMBEDDING_URL = "http://localhost:8001"
-RETRIEVAL_URL = "http://localhost:8002"
-GENERATION_URL = "http://localhost:8003"
+EMBEDDING_URL = "http://127.0.0.1:8001"
+RETRIEVAL_URL = "http://127.0.0.1:8002"
+GENERATION_URL = "http://127.0.0.1:8003"
 
 TEST_CASES = [
     {
