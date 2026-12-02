@@ -13,11 +13,13 @@ Run with: uvicorn main:app --port 8002
 import os
 import pickle
 import faiss
-from fastapi import FastAPI
-from pydantic import BaseModel
+import numpy as np
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 INDEX_DIR = "./index_store"
 TOP_K_DEFAULT = 5
+TOP_K_MAX = 20
 
 app = FastAPI(title="Retrieval Service")
 
@@ -33,7 +35,7 @@ print(f"Retrieval service ready. {len(metadata)} chunks loaded.")
 
 class RetrieveRequest(BaseModel):
     embedding: list[float]
-    k: int = TOP_K_DEFAULT
+    k: int = Field(TOP_K_DEFAULT, ge=1, le=TOP_K_MAX)
 
 
 class SourceChunk(BaseModel):
@@ -51,7 +53,11 @@ class RetrieveResponse(BaseModel):
 
 @app.post("/retrieve", response_model=RetrieveResponse)
 def retrieve(req: RetrieveRequest):
-    import numpy as np
+    if len(req.embedding) != index.d:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Embedding has {len(req.embedding)} dims, index expects {index.d}.",
+        )
     q_emb = np.array([req.embedding], dtype="float32")
     scores, idxs = index.search(q_emb, req.k)
 
